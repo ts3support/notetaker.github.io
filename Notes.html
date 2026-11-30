@@ -1953,7 +1953,7 @@ let callCounter = 1;
           .map(function(template,index) {
             const id = String(template.id || 'SPEC-' + (index+1));
             const name = String(template.name || template.subject || template.brand || 'Campaign email') + ' [' + id + ']';
-            return {id:id,name:name,subject:String(template.subject || ''),body:String(template.body || ''),
+            return {id:id,name:name,subject:String(template.subject || ''),body:String(template.body || ''),bodyHtml:String(template.bodyHtml || ''),
               department:template.department || '',campaignId:template.campaignId || '',brand:template.brand || '',type:'special'};
           }).filter(template => {if (seen.has(template.id)) return false; seen.add(template.id); return true;});
         specialEmailsState = 'ready';
@@ -2275,7 +2275,10 @@ let callCounter = 1;
         // Special email bodies remain plain text unless an HTML body was supplied.
         const body = document.createElement('div');
         body.style.whiteSpace = 'pre-wrap';
-        body.textContent = template.body || '';
+        String(template.body || '').split(/\r\n|\r|\n/).forEach(function(line, index) {
+          if (index > 0) body.appendChild(document.createElement('br'));
+          body.appendChild(document.createTextNode(line));
+        });
         container.appendChild(body);
       }
       // Join text within each paragraph/list item so split Doc formatting does not
