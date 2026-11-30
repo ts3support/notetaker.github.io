@@ -831,11 +831,16 @@ function readSpecialEmails_(department, campaignId, extension) {
   const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Special Emails');
   if (!s) return [];
 
-  const data = s.getDataRange().getValues();
+  const range = s.getDataRange();
+  const data = range.getValues();
   if (data.length < 2) return [];
 
+  // Rich text keeps bold, italics, underline, colors and hyperlinks that
+  // getValues() flattens to plain text. Same size and order as `data`.
+  const richData = range.getRichTextValues();
+
   const h = headers_(data[0]);
-  const rows = data.slice(1);
+  const bodyIndex = h.indexOf('template body');
 
   const targetDept = department ? text_(department).toLowerCase() : '';
   const targetCamp = campaignId ? text_(campaignId).toLowerCase() : '';
@@ -845,43 +850,94 @@ function readSpecialEmails_(department, campaignId, extension) {
     return [];
   }
 
-  return rows
-    .filter(r => {
-      const id = text_(cell_(r, h, 'template id'));
-      if (!id) return false;
+  const out = [];
+  for (let i = 1; i < data.length; i++) {
+    const r = data[i];
+    const id = text_(cell_(r, h, 'template id'));
+    if (!id) continue;
 
-      // 1. Must be Active (Column G)
-      const isActive = flag_(cell_(r, h, 'active'), true);
-      if (!isActive) return false;
+    // 1. Must be Active (Column G)
+    if (!flag_(cell_(r, h, 'active'), true)) continue;
 
-      // 2. Department check (Column B)
-      if (targetDept) {
-        const rowDept = text_(cell_(r, h, 'department')).toLowerCase();
-        if (rowDept && !['all', 'global', targetDept].includes(rowDept)) {
-          return false;
-        }
-      }
+    // 2. Department check (Column B)
+    if (targetDept) {
+      const rowDept = text_(cell_(r, h, 'department')).toLowerCase();
+      if (rowDept && !['all', 'global', targetDept].includes(rowDept)) continue;
+    }
 
-      // 3. Campaign ID check (Column C)
-      if (targetCamp) {
-        const rowCamp = text_(cell_(r, h, 'campaign id')).toLowerCase();
-        if (rowCamp && rowCamp !== targetCamp) {
-          return false;
-        }
-      }
+    // 3. Campaign ID check (Column C)
+    if (targetCamp) {
+      const rowCamp = text_(cell_(r, h, 'campaign id')).toLowerCase();
+      if (rowCamp && rowCamp !== targetCamp) continue;
+    }
 
-      return true;
-    })
-    .map(r => ({
-      id: text_(cell_(r, h, 'template id')),
+    const rawBody = bodyIndex < 0 ? '' : r[bodyIndex];
+    out.push({
+      id: id,
       department: text_(cell_(r, h, 'department')),
       campaignId: text_(cell_(r, h, 'campaign id')),
       brand: text_(cell_(r, h, 'brand')) || 'AAA Smart Home',
       subject: text_(cell_(r, h, 'subject')),
-      body: text_(cell_(r, h, 'template body')),
+      body: text_(rawBody),
+      bodyHtml: richCellToHtml_(bodyIndex < 0 ? null : richData[i][bodyIndex], rawBody),
       active: flag_(cell_(r, h, 'active'), true),
       type: 'special'
-    }));
+    });
+  }
+  return out;
+}
+
+function escapeHtml_(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeLinkUrl_(value) {
+  const url = text_(value);
+  return /^(https?:\/\/|mailto:|tel:)/i.test(url) ? url : '';
+}
+
+/**
+ * Converts one Google Sheets cell into HTML, keeping hyperlinks, bold,
+ * italic, underline, strikethrough and text color exactly as typed in the cell.
+ * Line breaks inside the cell become <br>.
+ */
+function richCellToHtml_(rich, fallbackText) {
+  const toBreaks = value => escapeHtml_(value).replace(/\r\n|\r|\n/g, '<br>');
+  if (!rich || typeof rich.getRuns !== 'function') {
+    return '<div>' + toBreaks(text_(fallbackText)) + '</div>';
+  }
+
+  let html = '';
+  rich.getRuns().forEach(function(run) {
+    const raw = run.getText();
+    if (!raw) return;
+
+    const style = run.getTextStyle();
+    const link = safeLinkUrl_(run.getLinkUrl());
+    let piece = toBreaks(raw);
+
+    if (style.isBold()) piece = '<b>' + piece + '</b>';
+    if (style.isItalic()) piece = '<i>' + piece + '</i>';
+    if (style.isStrikethrough()) piece = '<s>' + piece + '</s>';
+    if (style.isUnderline() && !link) piece = '<u>' + piece + '</u>';
+
+    const color = text_(style.getForegroundColor && style.getForegroundColor());
+    if (!link && /^#[0-9a-f]{6}$/i.test(color) && color.toLowerCase() !== '#000000') {
+      piece = '<span style="color:' + color + '">' + piece + '</span>';
+    }
+
+    if (link) {
+      piece = '<a href="' + escapeHtml_(link) + '" target="_blank" rel="noopener noreferrer">' + piece + '</a>';
+    }
+    html += piece;
+  });
+
+  return '<div>' + html + '</div>';
 }
 
 /* ============================================================================
