@@ -1897,12 +1897,18 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
     // EMAIL HTML SUPPORT: preserve links and formatting without importing Doc page styles.
     function safeEmailHref(value) {
       try {
-        let url = new URL(String(value || ''));
+        let raw = String(value || '').trim();
+        let url = new URL(raw);
         if (['google.com', 'www.google.com'].includes(url.hostname) && url.pathname === '/url') {
           const actual = url.searchParams.get('q') || url.searchParams.get('url');
-          if (actual) url = new URL(actual);
+          if (actual) {
+            raw = actual.trim();
+            url = new URL(raw);
+          }
         }
-        return ['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : '';
+        // Return the address exactly as written in the document; the parsed
+        // copy is used only to validate the protocol.
+        return ['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol) ? raw : '';
       } catch (error) {
         return '';
       }
@@ -1982,6 +1988,18 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
         destination.appendChild(element);
       }
       Array.from(parsed.body.childNodes).forEach(node => append(node, output));
+      // Google Docs can split one hyperlink into several adjacent anchors with
+      // the same address. Rejoin them so the link stays a single hyperlink.
+      Array.from(output.querySelectorAll('a[href]')).forEach(function(link) {
+        if (!link.isConnected) return;
+        let next = link.nextSibling;
+        while (next && next.nodeType === 1 && next.tagName === 'A' && next.getAttribute('href') === link.getAttribute('href')) {
+          while (next.firstChild) link.appendChild(next.firstChild);
+          const merged = next;
+          next = next.nextSibling;
+          merged.remove();
+        }
+      });
       return output.innerHTML;
     }
 
@@ -1993,10 +2011,9 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
         if (node.nodeType !== 1) return '';
         if (node.tagName === 'BR') return '\n';
         let result = Array.from(node.childNodes).map(text).join('');
-        if (node.tagName === 'A' && includeUrls) {
-          const href = safeEmailHref(node.getAttribute('href'));
-          if (href && result.trim() !== href) result += ' (' + href + ')';
-        }
+        // Plain text keeps the document's visible wording only. Appending
+        // "(url)" split hyperlinks from their text, so links travel in the
+        // HTML clipboard format instead.
         if (node.tagName === 'LI') return '• ' + result.trim() + '\n';
         if (['P', 'DIV', 'UL', 'OL', 'BLOCKQUOTE', 'TR'].includes(node.tagName)) return result + '\n';
         if (node.tagName === 'TD' || node.tagName === 'TH') return result + '\t';
