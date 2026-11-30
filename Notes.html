@@ -1523,67 +1523,97 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
 
     // Parses headings and body paragraphs from Google Doc export, skipping Index / TOC
     function parseStandardTemplatesFromHtml(html) {
-      if (!html) return;
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, 'text/html');
-
+      if (!html) {
+        parsedStandardTemplates = [];
+        if (activeSelectedTemplate && activeSelectedTemplate.type === 'standard') activeSelectedTemplate = null;
+        updateTemplatePreview();
+        return;
+      }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
       const templates = [];
-      const headings = doc.querySelectorAll('h1, h2, h3, h4');
+      const markerPattern = /^\s*\**\s*Template\s+Name\s*:\s*/i;
+      const subjectPattern = /^(?:email\s+)?subject\s*:\s*/i;
+      const isSignature = text => /^(?:email\s+signatures?|email\s+signature\s+options)\s*:?\s*$/i.test(text);
+      const isIndex = text => /^(?:index\b|template index\b|table of contents\b|aaa smart home support:\s*index\b)/i.test(text);
+      let templateName = '';
+      let subject = '';
+      let bodyParts = [];
 
-      headings.forEach((h, index) => {
-        const title = (h.textContent || '').trim();
-        const titleLower = title.toLowerCase();
-
-        // Skip "Index", "Template Index", or Table of Contents headings
-        if (
-          !title ||
-          title.length < 3 ||
-          titleLower === 'index' ||
-          titleLower.startsWith('index') ||
-          titleLower.includes('template index') ||
-          titleLower.includes('table of contents') ||
-          titleLower === 'aaa smart home support: index'
-        ) {
-          return;
-        }
-
-        let subject = '';
-        let bodyParts = [];
-        let bodyHtmlParts = [];
-        let curr = h.nextElementSibling;
-
-        // Traverse elements until next heading or hr
-        while (curr && !['H1','H2','H3','H4','HR'].includes(curr.tagName)) {
-          const txt = (curr.textContent || '').trim();
-          if (/^(?:email\s+)?subject\s*:/i.test(txt)) {
-            subject = txt.replace(/^(?:email\s+)?subject\s*:\s*/i, '').trim();
-          } else if (txt) {
-            bodyParts.push(txt);
-            bodyHtmlParts.push(cleanEmailHtml(curr.outerHTML));
+      function finishTemplate() {
+        if (templateName && bodyParts.length && !isIndex(templateName) && !isSignature(templateName)) {
+          const bodyHtml = cleanEmailMarkup(bodyParts.join(''), doc);
+          const body = emailMarkupToText(bodyHtml, false);
+          if (body) {
+            templates.push({
+              id: 'STD-' + (templates.length + 1),
+              name: templateName,
+              subject: subject || 'AAA Smart Home Support: ' + templateName,
+              body: body,
+              bodyHtml: bodyHtml,
+              type: 'standard'
+            });
           }
-          curr = curr.nextElementSibling;
         }
+        templateName = '';
+        subject = '';
+        bodyParts = [];
+      }
 
-        // Additional safeguard to skip if subject is just "Index"
-        if (subject && (subject.toLowerCase() === 'index' || subject.toLowerCase().includes('support: index'))) {
-          return;
+      // Prefer explicit Template Name markers; body subheadings then remain content.
+      const markers = Array.from(doc.body.querySelectorAll('p, h1, h2, h3, h4, h5, h6, div'))
+        .filter(element => markerPattern.test((element.textContent || '').trim()) && !element.querySelector('p, h1, h2, h3, h4, h5, h6, div'));
+      if (markers.length) {
+        const markerSet = new Set(markers);
+        const parts = [];
+        function collect(element) {
+          if (markerSet.has(element)) {
+            parts.push(element);
+          } else if (/^(DIV|SECTION|ARTICLE|MAIN)$/.test(element.tagName)) {
+            Array.from(element.children).forEach(collect);
+          } else {
+            parts.push(element);
+          }
         }
-
-        if (bodyParts.length > 0) {
-          templates.push({
-            id: `STD-${templates.length + 1}`,
-            name: title.replace(/^#+\s*/, ''),
-            subject: subject || `AAA Smart Home Support: ${title}`,
-            body: bodyParts.join('\n\n'),
-            bodyHtml: bodyHtmlParts.join(''),
-            type: 'standard'
-          });
+        Array.from(doc.body.children).forEach(collect);
+        for (const element of parts) {
+          const text = (element.textContent || '').trim();
+          if (isSignature(text)) break;
+          if (markerSet.has(element)) {
+            finishTemplate();
+            templateName = text.replace(markerPattern, '').replace(/\*+$/, '').trim();
+          } else if (templateName && subjectPattern.test(text)) {
+            subject = text.replace(subjectPattern, '').trim();
+          } else if (templateName && !['STYLE', 'SCRIPT', 'HR'].includes(element.tagName)) {
+            bodyParts.push(element.outerHTML);
+          }
         }
-      });
+        finishTemplate();
+      } else {
+        // Preserve heading-based documents as well as the older marker-based format.
+        const headings = Array.from(doc.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+        for (const heading of headings) {
+          const title = (heading.textContent || '').trim();
+          if (isSignature(title)) break;
+          if (!title || title.length < 3 || isIndex(title)) continue;
+          templateName = title.replace(/^#+\s*/, '');
+          let element = heading.nextElementSibling;
+          while (element && !/^H[1-6]$/.test(element.tagName) && element.tagName !== 'HR') {
+            const text = (element.textContent || '').trim();
+            if (isSignature(text)) break;
+            if (subjectPattern.test(text)) subject = text.replace(subjectPattern, '').trim();
+            else if (!['STYLE', 'SCRIPT'].includes(element.tagName)) bodyParts.push(element.outerHTML);
+            element = element.nextElementSibling;
+          }
+          finishTemplate();
+        }
+      }
 
       parsedStandardTemplates = templates;
+      if (activeSelectedTemplate && activeSelectedTemplate.type === 'standard') activeSelectedTemplate = null;
       if (!activeSelectedTemplate && parsedStandardTemplates.length > 0) {
         selectTemplate(parsedStandardTemplates[0]);
+      } else {
+        updateTemplatePreview();
       }
     }
 
@@ -1864,13 +1894,13 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
       return values;
     }
 
-    // Preserve safe email formatting and actual hyperlink destinations from the source Doc.
-    function emailSafeLink(value) {
+    // EMAIL HTML SUPPORT: preserve links and formatting without importing Doc page styles.
+    function safeEmailHref(value) {
       try {
-        let url = new URL(value);
-        if ((url.hostname === 'www.google.com' || url.hostname === 'google.com') && url.pathname === '/url') {
-          const destination = url.searchParams.get('q') || url.searchParams.get('url');
-          if (destination) url = new URL(destination);
+        let url = new URL(String(value || ''));
+        if (['google.com', 'www.google.com'].includes(url.hostname) && url.pathname === '/url') {
+          const actual = url.searchParams.get('q') || url.searchParams.get('url');
+          if (actual) url = new URL(actual);
         }
         return ['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : '';
       } catch (error) {
@@ -1878,127 +1908,211 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
       }
     }
 
-    function cleanEmailHtml(html) {
+    function cleanEmailMarkup(html, sourceDocument) {
       const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
-      const allowed = new Set(['P', 'DIV', 'SPAN', 'BR', 'UL', 'OL', 'LI', 'A', 'STRONG', 'B', 'EM', 'I', 'U', 'BLOCKQUOTE', 'TABLE', 'TBODY', 'THEAD', 'TR', 'TD', 'TH']);
       const output = document.createElement('div');
+      const allowed = new Set(['P', 'DIV', 'SPAN', 'BR', 'UL', 'OL', 'LI', 'A', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+      const discarded = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON', 'SVG', 'IMG', 'LINK', 'META']);
+      const rules = [];
+      if (sourceDocument) {
+        sourceDocument.querySelectorAll('style').forEach(function(style) {
+          const css = style.textContent.replace(/\/\*[\s\S]*?\*\//g, '');
+          for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+            match[1].split(',').forEach(function(selector) {
+              if (!selector.trim().startsWith('@')) rules.push([selector.trim(), match[2]]);
+            });
+          }
+        });
+      }
       function append(source, destination) {
         if (source.nodeType === 3) {
           destination.appendChild(document.createTextNode(source.nodeValue));
           return;
         }
-        if (source.nodeType !== 1 || ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'FORM', 'INPUT', 'BUTTON', 'IMG', 'SVG'].includes(source.tagName)) return;
+        if (source.nodeType !== 1 || discarded.has(source.tagName)) return;
         if (!allowed.has(source.tagName)) {
           Array.from(source.childNodes).forEach(child => append(child, destination));
           return;
         }
-        const element = document.createElement(source.tagName.toLowerCase());
+        // Match the old email copy spacing: paragraphs become compact block divs.
+        const block = /^(P|H[1-6])$/.test(source.tagName);
+        const element = document.createElement(block ? 'div' : source.tagName.toLowerCase());
+        const declarations = document.createElement('span');
+        rules.forEach(function(rule) {
+          try {
+            if (source.matches(rule[0])) declarations.style.cssText += ';' + rule[1];
+          } catch (error) {}
+        });
+        declarations.style.cssText += ';' + (source.getAttribute('style') || '');
+        ['font-weight', 'font-style', 'text-decoration', 'text-decoration-line', 'vertical-align'].forEach(function(property) {
+          const value = declarations.style.getPropertyValue(property);
+          if (value && !/url\s*\(/i.test(value)) element.style.setProperty(property, value);
+        });
+        if (block || source.tagName === 'DIV') {
+          element.style.margin = '0';
+          element.style.padding = '0';
+          element.style.lineHeight = '1.4';
+        }
+        if (source.tagName === 'UL' || source.tagName === 'OL') {
+          element.style.margin = '0';
+          element.style.paddingLeft = '30px';
+          element.style.listStyleType = source.tagName === 'UL' ? 'disc' : 'decimal';
+          const start = source.getAttribute('start');
+          if (source.tagName === 'OL' && /^\d+$/.test(start || '')) element.setAttribute('start', start);
+        }
+        if (source.tagName === 'LI') element.style.margin = '0';
         if (source.tagName === 'A') {
-          const href = emailSafeLink(source.getAttribute('href'));
+          const href = safeEmailHref(source.getAttribute('href'));
           if (href) {
-            element.setAttribute('href', href);
-            element.setAttribute('target', '_blank');
-            element.setAttribute('rel', 'noopener noreferrer');
+            element.href = href;
+            element.target = '_blank';
+            element.rel = 'noopener noreferrer';
             element.style.color = '#1155cc';
             element.style.textDecoration = 'underline';
           }
         }
-        if (['P', 'DIV'].includes(source.tagName)) element.style.margin = '0 0 12px';
-        if (['UL', 'OL'].includes(source.tagName)) element.style.paddingLeft = '24px';
-        if (['TD', 'TH'].includes(source.tagName)) {
-          ['colspan', 'rowspan'].forEach(name => {
-            const value = source.getAttribute(name);
-            if (/^[1-9][0-9]?$/.test(value || '')) element.setAttribute(name, value);
+        if (source.tagName === 'TD' || source.tagName === 'TH') {
+          ['colspan', 'rowspan'].forEach(function(attribute) {
+            const value = source.getAttribute(attribute);
+            if (/^[1-9][0-9]?$/.test(value || '')) element.setAttribute(attribute, value);
           });
         }
         Array.from(source.childNodes).forEach(child => append(child, element));
+        if (block && !element.textContent.trim() && !element.querySelector('br')) element.appendChild(document.createElement('br'));
         destination.appendChild(element);
       }
       Array.from(parsed.body.childNodes).forEach(node => append(node, output));
       return output.innerHTML;
     }
 
-    function renderEmailBodyHtml(template, knownValues, customValues) {
+    function emailMarkupToText(html, includeUrls) {
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      function text(node) {
+        if (node.nodeType === 3) return node.nodeValue;
+        if (node.nodeType !== 1) return '';
+        if (node.tagName === 'BR') return '\n';
+        let result = Array.from(node.childNodes).map(text).join('');
+        if (node.tagName === 'A' && includeUrls) {
+          const href = safeEmailHref(node.getAttribute('href'));
+          if (href && result.trim() !== href) result += ' (' + href + ')';
+        }
+        if (node.tagName === 'LI') return '• ' + result.trim() + '\n';
+        if (['P', 'DIV', 'UL', 'OL', 'BLOCKQUOTE', 'TR'].includes(node.tagName)) return result + '\n';
+        if (node.tagName === 'TD' || node.tagName === 'TH') return result + '\t';
+        return result;
+      }
+      return Array.from(container.childNodes).map(text).join('').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function renderRichEmailBody(template, knownValues, customValues) {
       const container = document.createElement('div');
       if (template.bodyHtml) {
-        container.innerHTML = cleanEmailHtml(template.bodyHtml);
+        container.innerHTML = cleanEmailMarkup(template.bodyHtml);
       } else {
-        const paragraph = document.createElement('div');
-        paragraph.style.whiteSpace = 'pre-wrap';
-        paragraph.textContent = template.body || '';
-        container.appendChild(paragraph);
+        // Special email bodies remain plain text unless an HTML body was supplied.
+        const body = document.createElement('div');
+        body.style.whiteSpace = 'pre-wrap';
+        body.textContent = template.body || '';
+        container.appendChild(body);
       }
-      // Replace text nodes only: entered values cannot introduce markup or change URLs.
-      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-      const nodes = [];
-      while (walker.nextNode()) nodes.push(walker.currentNode);
-      nodes.forEach(node => {
-        node.nodeValue = replaceTemplateVariables(node.nodeValue, knownValues, customValues);
-      });
+      // Join text within each paragraph/list item so split Doc formatting does not
+      // prevent [Member Name] and other placeholders from being recognized.
+      function replaceInBlock(block) {
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        const entries = [];
+        let combined = '';
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          entries.push({node: node, start: combined.length, end: combined.length + node.nodeValue.length});
+          combined += node.nodeValue;
+        }
+        const matches = Array.from(combined.matchAll(/\[([^\[\]\r\n]+)\]/g));
+        matches.reverse().forEach(function(match) {
+          const value = replaceTemplateVariables(match[0], knownValues, customValues);
+          if (value === match[0]) return;
+          const start = match.index;
+          const end = start + match[0].length;
+          const first = entries.find(entry => entry.end > start);
+          const last = entries.find(entry => entry.end >= end && entry.start < end);
+          if (!first || !last) return;
+          const range = document.createRange();
+          range.setStart(first.node, start - first.start);
+          range.setEnd(last.node, end - last.start);
+          range.deleteContents();
+          range.insertNode(document.createTextNode(value));
+        });
+      }
+      const blocks = Array.from(container.querySelectorAll('div, p, li, td, th'))
+        .filter(block => !block.querySelector('div, p, li, td, th'));
+      if (blocks.length) blocks.forEach(replaceInBlock);
+      else replaceInBlock(container);
       return container.innerHTML;
     }
 
-    function copyRichEmailToClipboard(html, text, btnId, successMsg) {
-      const button = document.getElementById(btnId);
-      function success() {
+    function copyFormattedEmail(html, plainText, buttonId, message) {
+      const button = document.getElementById(buttonId);
+      function copied() {
         if (!button) return;
         const original = button.innerHTML;
-        button.textContent = successMsg;
+        button.textContent = message;
         setTimeout(function() { button.innerHTML = original; }, 2200);
       }
-      function failure(error) {
-        console.error('Rich email copy failed.', error);
-        alert('The formatted email could not be copied. Please try again. Hyperlinks were not copied.');
+      function failed(error) {
+        console.error('Formatted email copy failed:', error);
+        alert('The formatted email could not be copied. Please try again. Hyperlink copying was not confirmed.');
       }
-      // Synchronous copy event works in more embedded editors and preserves both formats.
-      let wroteRichData = false;
-      const previousFocus = document.activeElement;
+      // Render and select HTML, as in the older Notes version, while explicitly
+      // supplying both HTML and plain text to compatible clipboard implementations.
+      const hiddenDiv = document.createElement('div');
+      hiddenDiv.contentEditable = 'true';
+      hiddenDiv.style.cssText = 'position:fixed;left:-9999px;top:0;font-family:Arial,sans-serif;font-size:14px;color:#000;background:#fff;line-height:1.4;';
+      hiddenDiv.innerHTML = html;
       const selection = window.getSelection();
-      const ranges = [];
+      const savedRanges = [];
+      const previousFocus = document.activeElement;
       if (selection) {
-        for (let index = 0; index < selection.rangeCount; index++) ranges.push(selection.getRangeAt(index).cloneRange());
+        for (let index = 0; index < selection.rangeCount; index++) savedRanges.push(selection.getRangeAt(index).cloneRange());
       }
-      const holder = document.createElement('div');
-      holder.contentEditable = 'true';
-      holder.style.cssText = 'position:fixed;left:-10000px;top:0;background:white;color:black;';
-      holder.innerHTML = html;
-      document.body.appendChild(holder);
+      let wroteHtml = false;
       function onCopy(event) {
         if (!event.clipboardData) return;
-        event.clipboardData.setData('text/html', html);
-        event.clipboardData.setData('text/plain', text);
+        event.clipboardData.setData('text/html', '<div style="font-family:Arial,sans-serif;font-size:14px;color:#000;line-height:1.4;">' + html + '</div>');
+        event.clipboardData.setData('text/plain', plainText);
         event.preventDefault();
-        wroteRichData = true;
+        wroteHtml = true;
       }
+      document.body.appendChild(hiddenDiv);
       document.addEventListener('copy', onCopy, true);
-      let copied = false;
+      let success = false;
       try {
-        holder.focus();
+        hiddenDiv.focus();
         const range = document.createRange();
-        range.selectNodeContents(holder);
+        range.selectNodeContents(hiddenDiv);
         selection.removeAllRanges();
         selection.addRange(range);
-        copied = document.execCommand('copy') && wroteRichData;
+        success = document.execCommand('copy') && wroteHtml;
       } catch (error) {
-        console.warn('Trying the asynchronous rich clipboard API.', error);
+        console.warn('Trying alternate rich clipboard method.', error);
       } finally {
         document.removeEventListener('copy', onCopy, true);
-        holder.remove();
+        hiddenDiv.remove();
         if (previousFocus && previousFocus.isConnected) previousFocus.focus();
         if (selection) {
           selection.removeAllRanges();
-          ranges.forEach(range => { try { selection.addRange(range); } catch (error) {} });
+          savedRanges.forEach(function(range) { try { selection.addRange(range); } catch (error) {} });
         }
       }
-      if (copied) {
-        success();
+      if (success) {
+        copied();
       } else if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+        const rich = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#000;line-height:1.4;">' + html + '</div>';
         navigator.clipboard.write([new ClipboardItem({
-          'text/html': new Blob([html], {type: 'text/html'}),
-          'text/plain': new Blob([text], {type: 'text/plain'})
-        })]).then(success).catch(failure);
+          'text/html': new Blob([rich], {type: 'text/html'}),
+          'text/plain': new Blob([plainText], {type: 'text/plain'})
+        })]).then(copied).catch(failed);
       } else {
-        failure(new Error('Rich clipboard access is unavailable.'));
+        failed(new Error('Rich clipboard access unavailable.'));
       }
     }
 
@@ -2052,7 +2166,7 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
 
       document.getElementById('previewSubjectText').innerText = renderedSubject;
       document.getElementById('previewBodyTextarea').value = renderedBody;
-      document.getElementById('previewBodyRich').innerHTML = renderEmailBodyHtml(activeSelectedTemplate, knownValues, customValues);
+      document.getElementById('previewBodyRich').innerHTML = renderRichEmailBody(activeSelectedTemplate, knownValues, customValues);
     }
 
     // ONE-CLICK COPY UTILITIES
@@ -2064,22 +2178,21 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
     function copyEmailBody() {
       if (!activeSelectedTemplate) return;
       updateTemplatePreview();
-      const body = document.getElementById('previewBodyTextarea').value;
       const html = document.getElementById('previewBodyRich').innerHTML;
-      copyRichEmailToClipboard(html, body, 'copyBodyBtn', 'Copied Body!');
+      copyFormattedEmail(html, emailMarkupToText(html, true), 'copyBodyBtn', 'Copied Body!');
     }
 
     function copyEntireEmail() {
       if (!activeSelectedTemplate) return;
       updateTemplatePreview();
-      const subj = document.getElementById('previewSubjectText').innerText;
-      const body = document.getElementById('previewBodyTextarea').value;
-      const fullText = `SUBJECT: ${subj}\n\n${body}`;
-      const heading = document.createElement('p');
+      const subject = document.getElementById('previewSubjectText').innerText;
+      const bodyHtml = document.getElementById('previewBodyRich').innerHTML;
+      const heading = document.createElement('div');
       heading.style.fontWeight = 'bold';
-      heading.textContent = 'SUBJECT: ' + subj;
-      const html = heading.outerHTML + document.getElementById('previewBodyRich').innerHTML;
-      copyRichEmailToClipboard(html, fullText, 'copyFullEmailBtn', 'Copied Full Message!');
+      heading.textContent = 'SUBJECT: ' + subject;
+      const html = heading.outerHTML + '<div><br></div>' + bodyHtml;
+      const plainText = 'SUBJECT: ' + subject + '\n\n' + emailMarkupToText(bodyHtml, true);
+      copyFormattedEmail(html, plainText, 'copyFullEmailBtn', 'Copied Full Message!');
     }
 
     function copyStringToClipboard(str, btnId, successMsg) {
@@ -2299,4 +2412,3 @@ document.addEventListener('click',function(e){if(e.target===document.getElementB
 
 </body>
 </html>
-
