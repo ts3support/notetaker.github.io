@@ -14,7 +14,7 @@
     ::-webkit-scrollbar-track { background: #f1f5f9; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-  
+
 #privacyScriptTooltip{position:fixed;z-index:9999;width:min(560px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:16px;background:white;color:#1e293b;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 12px 30px #0f172a33;font-size:13px;line-height:1.6}
 #privacyScriptTooltip[hidden]{display:none}
 #privacyScriptTooltip strong{display:block;margin:12px 0 4px;color:#003b8f;font-size:11px}
@@ -132,13 +132,13 @@ html[data-theme="dark"] .creator-credit{color:#94a3b8;}
   <!-- TOP HEADER -->
   <header style="background-color: #003b8f;" class="text-white border-b-4 border-[#e2231a] px-4 py-2 sticky top-0 z-40 shadow-md">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      
+
       <!-- Brand & Agent Badge -->
       <div class="flex items-center gap-3">
         <div class="bg-white p-1 rounded-lg shadow-sm border border-white/20 flex items-center justify-center">
-          <img 
-            src="https://lh3.googleusercontent.com/d/1DapvV4CJHEmIOJifIUfCTO5Q1Jq0N9Oh" 
-            alt="AAA Smart Home" 
+          <img
+            src="https://lh3.googleusercontent.com/d/1DapvV4CJHEmIOJifIUfCTO5Q1Jq0N9Oh"
+            alt="AAA Smart Home"
             class="h-12 sm:h-14 w-auto object-contain"
             onerror="this.onerror=null; this.src='https://drive.google.com/thumbnail?id=1DapvV4CJHEmIOJifIUfCTO5Q1Jq0N9Oh&sz=w1000';"
           />
@@ -160,7 +160,7 @@ html[data-theme="dark"] .creator-credit{color:#94a3b8;}
       <div class="flex items-center flex-wrap gap-2 text-xs">
 <button type="button" id="themeToggle" aria-label="Switch to dark mode" aria-pressed="false" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-white font-semibold transition border border-white/20"><i aria-hidden="true" class="fa-solid fa-moon"></i><span>Dark mode</span></button>
 
-        
+
         <!-- Helpful Links Dropdown -->
         <div class="relative">
           <button type="button" onclick="toggleHelpfulLinks()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-white font-semibold transition border border-white/20">
@@ -258,9 +258,9 @@ html[data-theme="dark"] .creator-credit{color:#94a3b8;}
 
   <!-- MAIN FULL-WIDTH 3-COLUMN WORKSPACE -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-4">
-    
+
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      
+
       <!-- SUB-TOGGLE BAR: INBOUND/OUTBOUND + RESIDENTIAL/COMMERCIAL -->
       <div id="notesModeControls" class="bg-slate-50 border-b border-slate-200 px-5 py-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
@@ -354,7 +354,7 @@ html[data-theme="dark"] .creator-credit{color:#94a3b8;}
   <!-- ======================================================== -->
   <div id="emailTemplatesModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-6xl w-full h-[90vh] flex flex-col overflow-hidden">
-      
+
       <!-- Header -->
       <div style="background-color: #003b8f;" class="text-white px-5 py-3 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
@@ -401,10 +401,10 @@ html[data-theme="dark"] .creator-credit{color:#94a3b8;}
 
       <!-- Split Layout: Left = Template Browser, Right = Interactive Preview & Copy Deck -->
       <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-slate-100">
-        
+
         <!-- LEFT COLUMN: TEMPLATE LIST CATALOG (col-span-5) -->
         <div class="lg:col-span-5 border-r border-slate-200 bg-white flex flex-col h-full overflow-hidden">
-          
+
           <!-- Search Toolbar -->
           <div class="p-3 border-b border-slate-100 bg-slate-50 flex items-center gap-2">
             <div class="relative flex-1">
@@ -425,7 +425,7 @@ html[data-theme="dark"] .creator-credit{color:#94a3b8;}
 
         <!-- RIGHT COLUMN: FULL PREVIEW & ONE-CLICK COPY DECK (col-span-7) -->
         <div class="lg:col-span-7 bg-white flex flex-col h-full overflow-hidden">
-          
+
           <!-- Selected Template Header & Copy Buttons -->
           <div class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div>
@@ -455,7 +455,7 @@ html[data-theme="dark"] .creator-credit{color:#94a3b8;}
 
           <!-- Preview Content Body -->
           <div class="flex-1 p-5 overflow-y-auto space-y-4">
-            
+
             <!-- Subject Line Preview Card -->
             <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
               <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
@@ -809,8 +809,8 @@ function canAccessMX() {
 function updateAgentUI() {
   const heading = document.getElementById('emailTemplatesHeading');
   if (heading) heading.textContent = currentAgent.department + ' Email Templates Hub';
-  const fullDept = currentAgent.tier 
-    ? `${currentAgent.department} ${currentAgent.tier}`.trim() 
+  const fullDept = currentAgent.tier
+    ? `${currentAgent.department} ${currentAgent.tier}`.trim()
     : currentAgent.department;
 
   document.getElementById('headerAgentDisplay').innerText = `${currentAgent.name} (${currentAgent.extension})`;
@@ -1006,7 +1006,7 @@ function prefillTicketFromNotes(formKey) {
     ar: 'ar_number', arNumber: 'ar_number', arNumberInput: 'ar_number', account_number: 'ar_number',
     system_type: 'panel_type', systemType: 'panel_type'
   };
-  
+
   getOrderedFields(formKey).forEach(function (field) {
     const id = field.id || field['Internal ID'] || field.internalId;
     if (!id) return;
@@ -1145,7 +1145,7 @@ function prefillTicketFromNotes(formKey) {
     return;
   }
   const targetKey = getActiveSchemaKey();
-  
+
   const fieldsList = getOrderedFields(targetKey);
   const currentVals = formValues[activeFormKey] || {};
   let html = schemaLoadState === 'failed'
@@ -1158,12 +1158,12 @@ function prefillTicketFromNotes(formKey) {
 
     const storedValue = currentVals[fieldId] || '';
     const val = isServiceOptionAllowed(fieldId, storedValue) ? storedValue : '';
-    
+
     // Robust field type resolution supporting multiple naming conventions
 
     const rawType = field.type || field.fieldType || field['Field Type'] || 'Text';
     const fType = rawType.toString().trim().toLowerCase();
-    
+
     // Robust options resolution
     const rawOptions = field.options || field.Options || field['Options'] || '';
     const opts = (Array.isArray(rawOptions) ? rawOptions : String(rawOptions).split(',')).map(s => s.trim()).filter(Boolean)
@@ -1193,8 +1193,8 @@ function prefillTicketFromNotes(formKey) {
         const isSelected = val === opt;
         html += `
           <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-semibold cursor-pointer transition ${
-            isSelected 
-              ? 'bg-[#003b8f] text-white border-[#003b8f]' 
+            isSelected
+              ? 'bg-[#003b8f] text-white border-[#003b8f]'
               : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
           }">
             <input type="radio" name="${fieldId}" value="${opt}" ${isSelected ? 'checked' : ''} onchange="handleFieldInput('${fieldId}', this.value)" class="hidden">
@@ -1297,8 +1297,8 @@ function handleFieldInput(fieldId, val) {
         lines.push(label + ': ' + (value || 'N/A'));
       });
       if (lines.length) lines.push('');
-      const fullDept = currentAgent.tier 
-  ? `${currentAgent.department} ${currentAgent.tier}`.trim() 
+      const fullDept = currentAgent.tier
+  ? `${currentAgent.department} ${currentAgent.tier}`.trim()
   : currentAgent.department;
 lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extension || ''), 'DEPT: ' + (fullDept || ''));
       return lines.join('\n');
@@ -1509,7 +1509,7 @@ lines.push('AGENT: ' + (currentAgent.name || ''), 'EXT: ' + (currentAgent.extens
       calls.forEach(call => {
         const isActive = call.id === activeCallId;
         const snap = isActive ? captureActiveCall() : call.snap;
-        const summary = callSummary(snap);
+        const summary = '';  // tabs are labeled only Call 1, Call 2, ...
         const wrap = document.createElement('div');
         wrap.className = 'flex items-center rounded border ' + (isActive
           ? 'bg-blue-50 border-[#003b8f] text-[#003b8f]'
@@ -1726,8 +1726,8 @@ let callCounter = 1;
       renderTemplateCardsList();
     }
 
-    function closeEmailModal() { 
-      document.getElementById('emailTemplatesModal').classList.add('hidden'); 
+    function closeEmailModal() {
+      document.getElementById('emailTemplatesModal').classList.add('hidden');
     }
 
     function switchEmailTab(tab) {
@@ -1760,7 +1760,7 @@ let callCounter = 1;
         .withFailureHandler((err) => {
           console.error("Error preloading email templates:", err);
           document.getElementById('templatesListContainer').innerHTML = `
-            <div class="p-4 text-xs text-rose-600">Failed to load templates: ${err.message}</div>
+            <div class="p-4 text-xs text-rose-600">Failed to load templates: ${escapeHtmlText(err.message)}</div>
           `;
         })
         .getEmailTemplatesHtml(currentAgent.department);
@@ -2007,7 +2007,7 @@ let callCounter = 1;
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="py-12 text-center text-slate-400 text-xs">
-            No templates matching "${searchQ}".
+            No templates matching "${escapeHtmlText(searchQ)}".
           </div>
         `;
         return;
@@ -2018,8 +2018,8 @@ let callCounter = 1;
         const isSelected = activeSelectedTemplate && activeSelectedTemplate.name === t.name;
         html += `
           <div onclick="selectTemplateById('${escapeJs(t.name)}')" class="p-3 rounded-lg border cursor-pointer transition-all ${
-            isSelected 
-              ? 'bg-blue-50/80 border-[#003b8f] ring-1 ring-[#003b8f]/20 shadow-xs' 
+            isSelected
+              ? 'bg-blue-50/80 border-[#003b8f] ring-1 ring-[#003b8f]/20 shadow-xs'
               : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
           }">
             <div class="flex items-start justify-between gap-2">
@@ -2394,10 +2394,10 @@ let callCounter = 1;
       const noteVals = noteSourceValues();
 
       // Dynamic variable values with auto-fallback to note form fields
-      const nameVal = (document.getElementById('emailVarName')?.value || '').trim() || 
+      const nameVal = (document.getElementById('emailVarName')?.value || '').trim() ||
                       noteVals.caller_name || noteVals.name_contact || noteVals.name || 'Valued Member';
 
-      const sysVal = (document.getElementById('emailVarSys')?.value || '').trim() || 
+      const sysVal = (document.getElementById('emailVarSys')?.value || '').trim() ||
                      noteVals.system_number || 'N/A';
 
       const caseVal = (document.getElementById('emailVarCase')?.value || '').trim();
@@ -2422,10 +2422,10 @@ let callCounter = 1;
 
       document.getElementById('previewIdDisplay').innerText = activeSelectedTemplate.id || 'TPL';
       document.getElementById('previewTitleDisplay').innerText = activeSelectedTemplate.name;
-      document.getElementById('previewCategoryBadge').innerText = activeSelectedTemplate.type === 'special' 
-        ? '🔒 Project 2026 Special' 
+      document.getElementById('previewCategoryBadge').innerText = activeSelectedTemplate.type === 'special'
+        ? '🔒 Project 2026 Special'
         : 'Standard Team Guide';
-      document.getElementById('previewCategoryBadge').className = activeSelectedTemplate.type === 'special' 
+      document.getElementById('previewCategoryBadge').className = activeSelectedTemplate.type === 'special'
         ? 'text-[10px] font-extrabold uppercase bg-amber-100 text-amber-900 px-2 py-0.5 rounded'
         : 'text-[10px] font-extrabold uppercase bg-blue-100 text-[#003b8f] px-2 py-0.5 rounded';
 
@@ -2484,12 +2484,16 @@ let callCounter = 1;
       return (str || '').replace(/'/g, "\\'").replace(/\n/g, "\\n");
     }
 
+    function escapeHtmlText(value) {
+      return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
     // HELPFUL LINKS & DEALER ZIP
-    function openZipModal() { 
+    function openZipModal() {
       const modal = document.getElementById('zipModal');
       const input = document.getElementById('zipSearchInput');
       const resDiv = document.getElementById('zipResultDisplay');
-      if (modal) modal.classList.remove('hidden'); 
+      if (modal) modal.classList.remove('hidden');
       if (resDiv) {
         resDiv.classList.add('hidden');
         resDiv.innerHTML = '';
@@ -2500,9 +2504,9 @@ let callCounter = 1;
         setTimeout(() => input.focus(), 100);
       }
     }
-    
-    function closeZipModal() { 
-      document.getElementById('zipModal').classList.add('hidden'); 
+
+    function closeZipModal() {
+      document.getElementById('zipModal').classList.add('hidden');
     }
 
     function executeZipSearch() {
@@ -2511,18 +2515,18 @@ let callCounter = 1;
       const resDiv = document.getElementById('zipResultDisplay');
       if (!zip) return;
       const requestCallGeneration = newCallGeneration;
-      
+
       resDiv.classList.remove('hidden');
       resDiv.removeAttribute('style');
       resDiv.className = 'p-3 rounded-lg border text-xs bg-slate-50 text-slate-600';
       resDiv.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1 text-[#003b8f]"></i> Searching zip footprint database...';
-      
+
       google.script.run
         .withSuccessHandler(res => {
           if (requestCallGeneration !== newCallGeneration) return;
           // 1. Use Tailwind classes matching the 3 statuses
           let styleClasses = 'bg-rose-50 text-rose-800 border-rose-300'; // Default: No Tech / Not found (Red)
-          
+
           if (res.status === 'PRO') {
             styleClasses = 'bg-emerald-50 text-emerald-800 border-emerald-300'; // Pro Territory (Green)
           } else if (res.status === 'DEALER') {
@@ -2530,17 +2534,17 @@ let callCounter = 1;
           }
 
           resDiv.className = `p-3.5 rounded-lg border text-xs leading-relaxed font-semibold transition-all ${styleClasses}`;
-          
+
           // 2. Format result display
           resDiv.innerHTML = `
-            <div class="text-sm font-bold mb-1">${res.message}</div>
+            <div class="text-sm font-bold mb-1">${escapeHtmlText(res.message)}</div>
             <div class="text-[11px] opacity-80 font-normal">Searched Zip: <code class="font-mono font-bold">${zip}</code></div>
           `;
         })
         .withFailureHandler(err => {
           if (requestCallGeneration !== newCallGeneration) return;
           resDiv.className = 'p-3 rounded-lg border text-xs bg-rose-50 text-rose-800 border-rose-300';
-          resDiv.innerHTML = `<strong>Error searching zip:</strong> ${err.message || err}`;
+          resDiv.innerHTML = `<strong>Error searching zip:</strong> ${escapeHtmlText(err.message || err)}`;
         })
         .checkZipCode(zip);
     }
