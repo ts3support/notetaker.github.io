@@ -1260,12 +1260,34 @@ function updateCampaignReason(field, answer, fields, values, tracking) {
   return changed;
 }
 
+function syncServiceTypeToResidential(val) {
+  const fields = getOrderedFields('residential') || [];
+  const target = fields.find(f => String(f.id || f.internalId || '') === 'service_type') ||
+    fields.find(f => /service\s*type/i.test(String(f.label || '')));
+  if (!target) return;
+  const targetId = String(target.id || target.internalId || '');
+  if (!targetId) return;
+  if (!formValues.residential) formValues.residential = {};
+  const value = String(val == null ? '' : val).trim();
+  if (!value) { formValues.residential[targetId] = ''; return; }
+  if (!isServiceOptionAllowed('service_type', value)) return;
+  const options = String(target.options || '').split(/[,;\n]+/).map(o => o.trim()).filter(Boolean);
+  if (options.length) {
+    const match = options.find(o => o.toLowerCase() === value.toLowerCase());
+    if (!match) return;
+    formValues.residential[targetId] = match;
+  } else {
+    formValues.residential[targetId] = value;
+  }
+}
+
 function handleFieldInput(fieldId, val) {
   if (!formValues[activeFormKey]) formValues[activeFormKey] = {};
   const values = formValues[activeFormKey];
   const tracking = campaignReasonTracking[activeFormKey] || (campaignReasonTracking[activeFormKey] = {});
   if (Object.prototype.hasOwnProperty.call(tracking,fieldId)) delete tracking[fieldId];
   values[fieldId] = val;
+  if (activeFormKey === 'notes' && fieldId === 'service_type') syncServiceTypeToResidential(val);
   const fields = getOrderedFields(getActiveSchemaKey());
   const field = fields.find(f => campaignFieldId(f) === fieldId);
   const reasonChanged = field ? updateCampaignReason(field,val,fields,values,tracking) : false;
