@@ -1262,10 +1262,12 @@ function updateCampaignReason(field, answer, fields, values, tracking) {
 
 function syncServiceTypeToResidential(val) {
   const fields = getOrderedFields('residential') || [];
-  const target = fields.find(f => String(f.id || f.internalId || '') === 'service_type') ||
-    fields.find(f => /service\s*type/i.test(String(f.label || '')));
+  const idOf = f => String(f.id || f.internalId || '');
+  const target = fields.find(f => idOf(f) === 'service_type') ||
+    fields.find(f => /service\s*type/i.test(String(f.label || ''))) ||
+    fields.find(f => idOf(f) === 'system_type');
   if (!target) return;
-  const targetId = String(target.id || target.internalId || '');
+  const targetId = idOf(target);
   if (!targetId) return;
   if (!formValues.residential) formValues.residential = {};
   const value = String(val == null ? '' : val).trim();
@@ -1279,6 +1281,7 @@ function syncServiceTypeToResidential(val) {
   } else {
     formValues.residential[targetId] = value;
   }
+  saveFormDrafts();
 }
 
 function handleFieldInput(fieldId, val) {
