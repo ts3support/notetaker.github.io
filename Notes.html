@@ -1034,7 +1034,7 @@ function prefillTicketFromNotes(formKey) {
     const value = source[id] !== undefined ? source[id] : source[aliases[id]];
     if (value !== undefined && value !== null && String(value).trim() !== '') destination[id] = value;
   });
-  if (formKey === 'residential') syncSystemTypeToResidential();
+  if (formKey === 'residential') applyVideoOnlyToResidential();
   saveFormDrafts();
 }
 
@@ -1261,23 +1261,16 @@ function updateCampaignReason(field, answer, fields, values, tracking) {
   return changed;
 }
 
-function syncSystemTypeToResidential() {
+function applyVideoOnlyToResidential() {
+  const notes = formValues.notes || {};
+  if (String(notes.service_type || '').trim().toLowerCase() !== 'video only') return;
   const fields = getOrderedFields('residential') || [];
   const idOf = f => String(f.id || f.internalId || '');
   const target = fields.find(f => idOf(f) === 'system_type') ||
     fields.find(f => /system\s*type/i.test(String(f.label || '')));
   if (!target) return;
-  const targetId = idOf(target);
-  const notes = formValues.notes || {};
-  const isVideoOnly = String(notes.service_type || '').trim().toLowerCase() === 'video only';
   if (!formValues.residential) formValues.residential = {};
-  const dest = formValues.residential;
-  const current = String(dest[targetId] || '').trim();
-  if (isVideoOnly) {
-    dest[targetId] = 'Video Only';
-  } else if (current.toLowerCase() === 'video only') {
-    dest[targetId] = String(notes.panel_type || '').trim();
-  }
+  formValues.residential[idOf(target)] = 'Video Only';
   saveFormDrafts();
 }
 
@@ -1287,7 +1280,7 @@ function handleFieldInput(fieldId, val) {
   const tracking = campaignReasonTracking[activeFormKey] || (campaignReasonTracking[activeFormKey] = {});
   if (Object.prototype.hasOwnProperty.call(tracking,fieldId)) delete tracking[fieldId];
   values[fieldId] = val;
-  if (activeFormKey === 'notes' && fieldId === 'service_type') syncSystemTypeToResidential();
+  if (activeFormKey === 'notes' && fieldId === 'service_type') applyVideoOnlyToResidential();
   const fields = getOrderedFields(getActiveSchemaKey());
   const field = fields.find(f => campaignFieldId(f) === fieldId);
   const reasonChanged = field ? updateCampaignReason(field,val,fields,values,tracking) : false;
