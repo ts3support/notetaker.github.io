@@ -1034,6 +1034,7 @@ function prefillTicketFromNotes(formKey) {
     const value = source[id] !== undefined ? source[id] : source[aliases[id]];
     if (value !== undefined && value !== null && String(value).trim() !== '') destination[id] = value;
   });
+  if (formKey === 'residential') syncSystemTypeToResidential();
   saveFormDrafts();
 }
 
@@ -1260,26 +1261,22 @@ function updateCampaignReason(field, answer, fields, values, tracking) {
   return changed;
 }
 
-function syncServiceTypeToResidential(val) {
+function syncSystemTypeToResidential() {
   const fields = getOrderedFields('residential') || [];
   const idOf = f => String(f.id || f.internalId || '');
-  const target = fields.find(f => idOf(f) === 'service_type') ||
-    fields.find(f => /service\s*type/i.test(String(f.label || ''))) ||
-    fields.find(f => idOf(f) === 'system_type');
+  const target = fields.find(f => idOf(f) === 'system_type') ||
+    fields.find(f => /system\s*type/i.test(String(f.label || '')));
   if (!target) return;
   const targetId = idOf(target);
-  if (!targetId) return;
+  const notes = formValues.notes || {};
+  const isVideoOnly = String(notes.service_type || '').trim().toLowerCase() === 'video only';
   if (!formValues.residential) formValues.residential = {};
-  const value = String(val == null ? '' : val).trim();
-  if (!value) { formValues.residential[targetId] = ''; return; }
-  if (!isServiceOptionAllowed('service_type', value)) return;
-  const options = String(target.options || '').split(/[,;\n]+/).map(o => o.trim()).filter(Boolean);
-  if (options.length) {
-    const match = options.find(o => o.toLowerCase() === value.toLowerCase());
-    if (!match) return;
-    formValues.residential[targetId] = match;
-  } else {
-    formValues.residential[targetId] = value;
+  const dest = formValues.residential;
+  const current = String(dest[targetId] || '').trim();
+  if (isVideoOnly) {
+    dest[targetId] = 'Video Only';
+  } else if (current.toLowerCase() === 'video only') {
+    dest[targetId] = String(notes.panel_type || '').trim();
   }
   saveFormDrafts();
 }
@@ -1290,7 +1287,7 @@ function handleFieldInput(fieldId, val) {
   const tracking = campaignReasonTracking[activeFormKey] || (campaignReasonTracking[activeFormKey] = {});
   if (Object.prototype.hasOwnProperty.call(tracking,fieldId)) delete tracking[fieldId];
   values[fieldId] = val;
-  if (activeFormKey === 'notes' && fieldId === 'service_type') syncServiceTypeToResidential(val);
+  if (activeFormKey === 'notes' && fieldId === 'service_type') syncSystemTypeToResidential();
   const fields = getOrderedFields(getActiveSchemaKey());
   const field = fields.find(f => campaignFieldId(f) === fieldId);
   const reasonChanged = field ? updateCampaignReason(field,val,fields,values,tracking) : false;
